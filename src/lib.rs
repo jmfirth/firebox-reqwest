@@ -260,16 +260,34 @@ compile_error!(
 use futures_core as _;
 use sync_wrapper as _;
 
+// FIREBOX net arm (CN8 / PE1 verdict A): reqwest selects its client purely on
+// `target_arch = "wasm32"` — it does NOT distinguish wasm32-wasi (a real OS with
+// sockets) from wasm32-unknown-unknown (a browser with `fetch`). On firebox that
+// picks the web-sys/wasm-bindgen browser-fetch client, which firebox-native lacks.
+//
+// wasi is NOT a browser: firebox has full POSIX sockets (the mio/tokio wasip1 net
+// arm + socket2 wasi backend in this same fork campaign), so reqwest's hyper/tokio
+// client works on it. We narrow `if_wasm!` to exclude wasi and broaden `if_hyper!`
+// to include it, so the firebox triple routes onto the hyper path. Codex's 259
+// `reqwest::` references stay UNMODIFIED.
+//
+// RETIREMENT: a clean upstream ask ("treat wasm32-wasi as a native, non-browser
+// target") — file against seanmonstar/reqwest. Until merged, rides codex's
+// `[patch.crates-io]` graph.
+// The browser-fetch target is wasm32 with NO OS (`wasm32-unknown-unknown`); wasi is
+// a real OS with sockets and uses the hyper path. Keying on `target_os = "unknown"`
+// (rather than `not(target_arch = "wasm32")`) is the single predicate used throughout
+// this fork (also in error.rs/util.rs) so wasm32-wasi consistently takes hyper.
 macro_rules! if_wasm {
     ($($item:item)*) => {$(
-        #[cfg(target_arch = "wasm32")]
+        #[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
         $item
     )*}
 }
 
 macro_rules! if_hyper {
     ($($item:item)*) => {$(
-        #[cfg(not(target_arch = "wasm32"))]
+        #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
         $item
     )*}
 }
@@ -336,7 +354,9 @@ fn _assert_impls() {
     assert_send::<Request>();
     assert_send::<RequestBuilder>();
 
-    #[cfg(not(target_arch = "wasm32"))]
+    // FIREBOX net arm (CN8): wasi uses the hyper client, whose `Response` is `Send`
+    // (the browser-fetch `Response` is not). Match the `if_hyper!` predicate.
+    #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
     {
         assert_send::<Response>();
     }

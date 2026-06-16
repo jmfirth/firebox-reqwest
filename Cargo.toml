@@ -98,6 +98,13 @@ cookies = [
     "dep:cookie_crate",
     "dep:cookie_store",
 ]
+# Firebox PoC (CRYPTO A4 leak-back, YFK): native-tls (openssl-sys) can NEVER target
+# wasm32-wasmer-wasi (host clang can't cross-compile openssl for wasi). Upstream reqwest's
+# `default` pulls `default-tls` = native-tls, which leaked into codex-core's graph via any
+# transitive consumer (rmcp's internal reqwest dep uses default features). On this wasi-native
+# fork, redirect `default-tls`/`native-tls` to the pure-Rust rustls-webpki-roots backend so a
+# consumer asking for "the default TLS" gets a wasi-buildable one instead of openssl-sys.
+# RETIREMENT: drops when codex's rmcp dep (or rmcp upstream) sets reqwest default-features=false.
 default = [
     "default-tls",
     "charset",
@@ -105,10 +112,8 @@ default = [
     "system-proxy",
 ]
 default-tls = [
-    "dep:hyper-tls",
-    "dep:native-tls-crate",
+    "rustls-tls-webpki-roots-no-provider",
     "__tls",
-    "dep:tokio-native-tls",
 ]
 deflate = ["tower-http/decompression-deflate"]
 gzip = ["tower-http/decompression-gzip"]
@@ -236,54 +241,63 @@ version = "0.5.2"
 features = ["limit"]
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.cookie_crate]
+# FIREBOX net arm (CN8 / PE1 verdict A): upstream gates the hyper/tokio dependency
+# stack behind `cfg(not(target_arch = "wasm32"))` and the browser (wasm-bindgen/
+# web-sys/js-sys) stack behind `cfg(target_arch = "wasm32")` — treating ALL wasm32
+# as a browser. wasm32-wasi is a real OS with sockets and uses the hyper client, so
+# every `target_arch = "wasm32"` predicate below (and in src/) is narrowed to the
+# browser triple `all(target_arch = "wasm32", target_os = "unknown")`. This pulls the
+# hyper deps in (and keeps the browser deps out) on the firebox triple, matching the
+# `if_hyper!`/`if_wasm!` source gates. RETIREMENT: upstream "wasm32-wasi is native"
+# ask to seanmonstar/reqwest.
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.cookie_crate]
 version = "0.18.0"
 optional = true
 package = "cookie"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.cookie_store]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.cookie_store]
 version = "0.22.0"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.encoding_rs]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.encoding_rs]
 version = "0.8"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.futures-channel]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.futures-channel]
 version = "0.3"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.h2]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.h2]
 version = "0.4"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.h3]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.h3]
 version = "0.0.8"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.h3-quinn]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.h3-quinn]
 version = "0.0.10"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.hickory-resolver]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.hickory-resolver]
 version = "0.25"
 features = ["tokio"]
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.http-body]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.http-body]
 version = "1"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.http-body-util]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.http-body-util]
 version = "0.1.2"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.hyper]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.hyper]
 version = "1.1"
 features = [
     "http1",
     "client",
 ]
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.hyper-rustls]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.hyper-rustls]
 version = "0.27.0"
 features = [
     "http1",
@@ -292,11 +306,11 @@ features = [
 optional = true
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.hyper-tls]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.hyper-tls]
 version = "0.6"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.hyper-util]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.hyper-util]
 version = "0.1.12"
 features = [
     "http1",
@@ -306,29 +320,29 @@ features = [
     "tokio",
 ]
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.log]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.log]
 version = "0.4.17"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.mime]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.mime]
 version = "0.3.16"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.native-tls-crate]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.native-tls-crate]
 version = "0.2.10"
 optional = true
 package = "native-tls"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.once_cell]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.once_cell]
 version = "1.18"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.percent-encoding]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.percent-encoding]
 version = "2.3"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.pin-project-lite]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.pin-project-lite]
 version = "0.2.11"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.quinn]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.quinn]
 version = "0.11.1"
 features = [
     "rustls",
@@ -337,7 +351,7 @@ features = [
 optional = true
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.rustls]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.rustls]
 version = "0.23.4"
 features = [
     "std",
@@ -346,16 +360,16 @@ features = [
 optional = true
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.rustls-native-certs]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.rustls-native-certs]
 version = "0.8.0"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.rustls-pki-types]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.rustls-pki-types]
 version = "1.9.0"
 features = ["std"]
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tokio]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.tokio]
 version = "1.0"
 features = [
     "net",
@@ -363,23 +377,23 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tokio-native-tls]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.tokio-native-tls]
 version = "0.3.0"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tokio-rustls]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.tokio-rustls]
 version = "0.26"
 features = ["tls12"]
 optional = true
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tokio-util]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.tokio-util]
 version = "0.7.9"
 features = ["io"]
 optional = true
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tower]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.tower]
 version = "0.5.2"
 features = [
     "retry",
@@ -388,32 +402,32 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tower-http]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.tower-http]
 version = "0.6.8"
 features = ["follow-redirect"]
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.tower-service]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.tower-service]
 version = "0.3"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dependencies.webpki-roots]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dependencies.webpki-roots]
 version = "1"
 optional = true
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.brotli_crate]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.brotli_crate]
 version = "8"
 package = "brotli"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.doc-comment]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.doc-comment]
 version = "0.3"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.env_logger]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.env_logger]
 version = "0.10"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.flate2]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.flate2]
 version = "1.0.13"
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.futures-util]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.futures-util]
 version = "0.3.28"
 features = [
     "std",
@@ -421,7 +435,7 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.hyper]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.hyper]
 version = "1.1.0"
 features = [
     "http1",
@@ -431,7 +445,7 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.hyper-util]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.hyper-util]
 version = "0.1.12"
 features = [
     "http1",
@@ -443,11 +457,11 @@ features = [
     "tokio",
 ]
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.serde]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.serde]
 version = "1.0"
 features = ["derive"]
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.tokio]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.tokio]
 version = "1.0"
 features = [
     "macros",
@@ -455,27 +469,27 @@ features = [
 ]
 default-features = false
 
-[target.'cfg(not(target_arch = "wasm32"))'.dev-dependencies.zstd_crate]
+[target.'cfg(not(all(target_arch = "wasm32", target_os = "unknown")))'.dev-dependencies.zstd_crate]
 version = "0.13"
 package = "zstd"
 
-[target.'cfg(target_arch = "wasm32")'.dependencies.js-sys]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.js-sys]
 version = "0.3.77"
 
-[target.'cfg(target_arch = "wasm32")'.dependencies.serde_json]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.serde_json]
 version = "1.0"
 
-[target.'cfg(target_arch = "wasm32")'.dependencies.wasm-bindgen]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.wasm-bindgen]
 version = "0.2.89"
 
-[target.'cfg(target_arch = "wasm32")'.dependencies.wasm-bindgen-futures]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.wasm-bindgen-futures]
 version = "0.4.18"
 
-[target.'cfg(target_arch = "wasm32")'.dependencies.wasm-streams]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.wasm-streams]
 version = "0.4"
 optional = true
 
-[target.'cfg(target_arch = "wasm32")'.dependencies.web-sys]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies.web-sys]
 version = "0.3.28"
 features = [
     "AbortController",
@@ -496,11 +510,11 @@ features = [
     "RequestCache",
 ]
 
-[target.'cfg(target_arch = "wasm32")'.dev-dependencies.wasm-bindgen]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies.wasm-bindgen]
 version = "0.2.89"
 features = ["serde-serialize"]
 
-[target.'cfg(target_arch = "wasm32")'.dev-dependencies.wasm-bindgen-test]
+[target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dev-dependencies.wasm-bindgen-test]
 version = "0.3"
 
 [lints.rust.unexpected_cfgs]
