@@ -1,4 +1,4 @@
-#![cfg(not(target_arch = "wasm32"))]
+#![cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))]
 #![allow(unused)]
 use std::convert::Infallible;
 use std::future::Future;

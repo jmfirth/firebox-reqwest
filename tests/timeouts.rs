@@ -1,4 +1,4 @@
-#![cfg(not(target_arch = "wasm32"))]
+#![cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))]
 #![cfg(not(feature = "rustls-tls-manual-roots-no-provider"))]
 mod support;
 use support::server;
@@ -57,7 +57,7 @@ async fn request_timeout() {
 
     let err = res.unwrap_err();
 
-    if cfg!(not(target_arch = "wasm32")) {
+    if cfg!(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none")))) {
         assert!(err.is_timeout() && !err.is_connect());
     } else {
         assert!(err.is_timeout());
@@ -88,7 +88,7 @@ async fn connect_timeout() {
     assert!(err.is_connect() && err.is_timeout());
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))]
 #[tokio::test]
 async fn connect_many_timeout_succeeds() {
     let _ = env_logger::try_init();
@@ -116,7 +116,7 @@ async fn connect_many_timeout_succeeds() {
         .unwrap();
 }
 
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(all(target_arch = "wasm32", any(target_os = "unknown", target_os = "none"))))]
 #[tokio::test]
 async fn connect_many_timeout() {
     let _ = env_logger::try_init();
